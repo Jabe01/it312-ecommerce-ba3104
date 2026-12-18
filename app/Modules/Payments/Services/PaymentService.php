@@ -3,6 +3,7 @@
 namespace App\Modules\Payments\Services;
 
 use App\Contracts\PaymentServiceInterface;
+use App\Events\PaymentConfirmed;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Payments\Gateway\GatewayClient;
 use App\Modules\Payments\Models\Payment;
@@ -41,12 +42,46 @@ class PaymentService implements PaymentServiceInterface
 
     public function handleWebhook(array $payload): void
     {
-        // The controller has already checked the signature (TODO Payments team, Must 2).
-        // TODO (Payments team, Must 3):
-        // 1. Find the payment: Payment::where('gateway_reference', $payload['data']['id'])
-        // 2. Ignore it if the payment is already paid or failed (gateways may send the same webhook twice)
-        // 3. 'checkout.paid'   -> status = paid, paid_at = now(), then PaymentConfirmed::dispatch($payment)
-        //    'checkout.failed' -> status = failed
-        Log::info('Payment webhook received', $payload);
+        // The controller has already checked the signature (Must 2).
+        $reference = $payload['data']['id'] ?? null;
+
+        if (! is_string($reference) || $reference === '') {
+            Log::warning('Payment webhook without a checkout id', $payload);
+
+            return;
+        }
+
+        $payment = Payment::where('gateway_reference', $reference)->first();
+
+        if (! $payment) {
+            Log::warning('Payment webhook for an unknown checkout', ['reference' => $reference]);
+
+            return;
+        }
+
+        // Gateways retry webhooks: once a payment is paid or failed, ignore repeats.
+        if ($payment->status !== Payment::PENDING) {
+            Log::info('Payment webhook ignored (already handled)', ['payment' => $payment->id, 'status' => $payment->status]);
+
+            return;
+        }
+
+        $type = $payload['type'] ?? '';
+
+        if ($type === 'checkout.paid') {
+            $payment->update(['status' => Payment::PAID, 'paid_at' => now()]);
+
+            PaymentConfirmed::dispatch($payment);
+
+            return;
+        }
+
+        if ($type === 'checkout.failed') {
+            $payment->update(['status' => Payment::FAILED]);
+
+            return;
+        }
+
+        Log::warning('Unknown payment webhook type', $payload);
     }
 }
