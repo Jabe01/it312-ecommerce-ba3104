@@ -80,4 +80,4 @@ php -S localhost:9000 mock-gateway/index.php   # the gateway, http://localhost:9
 | Date | Change | PR # | Author |
 | --- | --- | --- | --- |
 | | Starter code from instructor | — | Instructor |
-| 2026-12-21 | Must items (return pages, webhook signature, confirm-once) + Pay again stretch item + feature tests | TBD | Group 7 |
+| 2026-12-21 | Must items (return pages, webhook signature, confirm-once) + Pay again stretch item + feature tests | #63 | Group 7 |
