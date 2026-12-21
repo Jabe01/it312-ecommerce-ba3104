@@ -118,7 +118,8 @@ class PaymentFlowTest extends TestCase
             ->assertOk()
             ->assertSee($payment->order->number())
             ->assertSee('Payment received')
-            ->assertSee('paid');
+            ->assertSee('paid')
+            ->assertDontSee('Pay again');
     }
 
     public function test_failed_page_shows_the_order_number_and_status(): void
@@ -195,5 +196,82 @@ class PaymentFlowTest extends TestCase
         $this->assertSame(Payment::FAILED, $payment->fresh()->status);
         $this->assertNull($payment->fresh()->paid_at);
         Event::assertNotDispatched(PaymentConfirmed::class);
+    }
+
+    // --- Stretch: "Pay again" --------------------------------------------
+
+    public function test_pay_again_button_is_shown_on_the_success_page_for_a_pending_payment(): void
+    {
+        $payment = $this->makePayment();
+
+        $this->actingAs($this->customer())
+            ->get(route('payments.success', ['checkout_id' => $payment->gateway_reference]))
+            ->assertOk()
+            ->assertSee('Pay again');
+    }
+
+    public function test_pay_again_opens_a_fresh_checkout_for_a_pending_online_payment(): void
+    {
+        Http::fake([
+            '*/v1/checkouts' => Http::response([
+                'id' => 'cs_test_new',
+                'checkout_url' => 'http://localhost:9000/pay/cs_test_new',
+                'status' => 'open',
+            ], 201),
+        ]);
+
+        $payment = $this->makePayment();
+
+        $this->actingAs($this->customer())
+            ->post(route('payments.retry', $payment))
+            ->assertRedirect('http://localhost:9000/pay/cs_test_new');
+
+        $payment->refresh();
+        $this->assertSame('cs_test_new', $payment->gateway_reference);
+        $this->assertSame('http://localhost:9000/pay/cs_test_new', $payment->checkout_url);
+        $this->assertSame(Payment::PENDING, $payment->status);
+
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/v1/checkouts')
+            && $request['reference'] === 'PAY-'.$payment->id);
+    }
+
+    public function test_pay_again_falls_back_to_the_old_checkout_when_the_gateway_is_down(): void
+    {
+        Http::fake(['*/v1/checkouts' => Http::response(['error' => 'boom'], 500)]);
+
+        $payment = $this->makePayment();
+
+        $this->actingAs($this->customer())
+            ->post(route('payments.retry', $payment))
+            ->assertRedirect('http://localhost:9000/pay/cs_test_123');
+
+        $this->assertSame('cs_test_123', $payment->fresh()->gateway_reference);
+    }
+
+    public function test_pay_again_is_forbidden_for_another_customer(): void
+    {
+        Http::fake();
+
+        $payment = $this->makePayment();
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('payments.retry', $payment))
+            ->assertForbidden();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_pay_again_is_rejected_when_the_payment_is_already_paid(): void
+    {
+        Http::fake();
+
+        $payment = $this->makePayment(['status' => Payment::PAID, 'paid_at' => now()]);
+
+        $this->actingAs($this->customer())
+            ->post(route('payments.retry', $payment))
+            ->assertRedirect(route('orders.index'))
+            ->assertSessionHas('error');
+
+        Http::assertNothingSent();
     }
 }

@@ -25,20 +25,20 @@ Cash on delivery and online payment through a payment gateway. This semester the
 > - [x] Webhook route `POST /payments/webhook` (CSRF excluded)
 
 **Your work: Must items (graded)**
-- [ ] 1. Return pages `/payments/success` and `/payments/failed` the gateway redirects to, showing the order number and status
-- [ ] 2. Webhook signature check in `WebhookController`: reject with 401 unless `X-Mock-Signature` matches (`hash_equals`)
-- [ ] 3. `handleWebhook()`: find the payment, update it once (ignore repeats), fire `PaymentConfirmed` on success
-- [ ] 4. Feature tests: online checkout with `Http::fake()`, valid and invalid webhook signatures, repeated webhook
+- [x] 1. Return pages `/payments/success` and `/payments/failed` the gateway redirects to, showing the order number and status
+- [x] 2. Webhook signature check in `WebhookController`: reject with 401 unless `X-Mock-Signature` matches (`hash_equals`)
+- [x] 3. `handleWebhook()`: find the payment, update it once (ignore repeats), fire `PaymentConfirmed` on success
+- [x] 4. Feature tests: online checkout with `Http::fake()`, valid and invalid webhook signatures, repeated webhook
 
 **Your work: Stretch items (bonus, after all Musts)**
-- [ ] "Pay again" button for a pending online order
+- [x] "Pay again" button for a pending online order
 - [ ] Swap the mock for the real PayMongo test mode (only the URL, keys and signature header change)
 
 ## Interface provided — `App\Contracts\PaymentServiceInterface`
 | Method | Parameters | Returns | Status |
 | --- | --- | --- | --- |
 | `createPayment` | `Order $order, string $method` (cod, online) | `Payment` | Done |
-| `handleWebhook` | `array $payload` | `void` | **Must 3** (logs only) |
+| `handleWebhook` | `array $payload` | `void` | Done |
 
 ## Events
 - Fires: `PaymentConfirmed` (Must 3)
@@ -58,6 +58,9 @@ Cash on delivery and online payment through a payment gateway. This semester the
 | Method | URI | Controller@action | Middleware |
 | --- | --- | --- | --- |
 | POST | `/payments/webhook` | `WebhookController` | web (CSRF excluded) |
+| GET | `/payments/success` | `PaymentReturnController@success` | auth |
+| GET | `/payments/failed` | `PaymentReturnController@failed` | auth |
+| POST | `/payments/{payment}/retry` | `PaymentRetryController` | auth |
 
 ## Setup and testing
 Run two servers in two terminals:
