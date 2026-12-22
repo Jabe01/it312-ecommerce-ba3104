@@ -261,6 +261,32 @@ class PaymentFlowTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_pay_again_is_rejected_when_the_order_is_cancelled(): void
+    {
+        Http::fake();
+
+        $payment = $this->makePayment();
+        $payment->order->update(['status' => Order::CANCELLED]);
+
+        $this->actingAs($this->customer())
+            ->post(route('payments.retry', $payment))
+            ->assertRedirect(route('orders.index'))
+            ->assertSessionHas('error');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_pay_again_button_is_hidden_when_the_order_is_cancelled(): void
+    {
+        $payment = $this->makePayment();
+        $payment->order->update(['status' => Order::CANCELLED]);
+
+        $this->actingAs($this->customer())
+            ->get(route('payments.success', ['checkout_id' => $payment->gateway_reference]))
+            ->assertOk()
+            ->assertDontSee('Pay again');
+    }
+
     public function test_pay_again_is_rejected_when_the_payment_is_already_paid(): void
     {
         Http::fake();

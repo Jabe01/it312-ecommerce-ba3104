@@ -3,6 +3,7 @@
 namespace App\Modules\Payments\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Orders\Models\Order;
 use App\Modules\Payments\Gateway\GatewayClient;
 use App\Modules\Payments\Models\Payment;
 use Illuminate\Http\Request;
@@ -20,7 +21,8 @@ class PaymentRetryController extends Controller
         // A customer may only retry the payment of their own order.
         abort_unless($payment->order->user_id === $request->user()->id, 403);
 
-        if ($payment->method !== 'online' || $payment->status !== Payment::PENDING) {
+        // Only a pending order may be paid again: a cancelled (or already paid) order must not be payable.
+        if ($payment->order->status !== Order::PENDING || $payment->method !== 'online' || $payment->status !== Payment::PENDING) {
             return redirect()->route('orders.index')->with('error', 'This order does not need another payment attempt.');
         }
 

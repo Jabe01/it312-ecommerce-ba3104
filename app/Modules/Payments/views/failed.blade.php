@@ -37,7 +37,7 @@
     <div class="mt-6 flex justify-center gap-3">
         <a href="{{ route('orders.index') }}" class="bg-gray-900 text-white rounded px-4 py-2 text-sm">My orders</a>
         <a href="{{ route('catalog.index') }}" class="border rounded px-4 py-2 text-sm">Continue shopping</a>
-        @if ($payment->status === \App\Modules\Payments\Models\Payment::PENDING && $payment->method === 'online')
+        @if ($payment->status === \App\Modules\Payments\Models\Payment::PENDING && $payment->method === 'online' && $payment->order->status === \App\Modules\Orders\Models\Order::PENDING)
             <form method="POST" action="{{ route('payments.retry', $payment) }}">
                 @csrf
                 <button class="border rounded px-4 py-2 text-sm hover:bg-gray-100">Pay again</button>
