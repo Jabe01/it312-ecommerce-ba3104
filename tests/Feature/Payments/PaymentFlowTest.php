@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Payments;
 
+use App\Events\OrderCancelled;
 use App\Events\PaymentConfirmed;
 use App\Models\User;
 use App\Modules\Catalog\Models\Product;
@@ -259,6 +260,24 @@ class PaymentFlowTest extends TestCase
             ->assertForbidden();
 
         Http::assertNothingSent();
+    }
+
+    public function test_cancelling_an_order_closes_its_pending_payment(): void
+    {
+        $payment = $this->makePayment();
+
+        OrderCancelled::dispatch($payment->order);
+
+        $this->assertSame(Payment::FAILED, $payment->fresh()->status);
+    }
+
+    public function test_cancelling_an_order_does_not_touch_a_paid_payment(): void
+    {
+        $payment = $this->makePayment(['status' => Payment::PAID, 'paid_at' => now()]);
+
+        OrderCancelled::dispatch($payment->order);
+
+        $this->assertSame(Payment::PAID, $payment->fresh()->status);
     }
 
     public function test_pay_again_is_rejected_when_the_order_is_cancelled(): void
